@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taskly — Todo List</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <h1>Task<span>ly</span></h1>
+    <p class="stats" id="stats">0 tasks</p>
+  </header>
+
+  <div class="input-row">
+    <input type="text" id="task-input" placeholder="Add a new task…" maxlength="200" />
+    <button class="btn-add" onclick="addTask()">Add</button>
+  </div>
+
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all"       onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn"        data-filter="active"    onclick="setFilter('active',this)">Active</button>
+    <button class="filter-btn"        data-filter="completed" onclick="setFilter('completed',this)">Done</button>
+  </div>
+
+  <div id="clear-row">
+    <button class="btn-clear" onclick="clearCompleted()">Clear completed</button>
+  </div>
+
+  <ul id="task-list"></ul>
+
+  <div id="empty-state">
+    <span class="empty-icon">✅</span>
+    <p id="empty-msg">Add your first task above.</p>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
