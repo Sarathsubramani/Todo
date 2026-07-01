@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Todo List App</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: #f4f6f8;
+  }
+  .app {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app-container {
+    width: 100%;
+    max-width: 560px;
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    padding: 24px;
+  }
+  h1 { text-align: center; margin-bottom: 20px; color: #222; }
+  .task-form { display: flex; gap: 8px; margin-bottom: 16px; }
+  .task-input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 15px;
+  }
+  .task-input:focus { outline: none; border-color: #4caf50; }
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+  }
+  .btn-primary { background: #4caf50; color: #fff; }
+  .btn-primary:hover { background: #43a047; }
+  .btn-small { padding: 6px 10px; font-size: 13px; background: #eee; color: #333; margin-left: 6px; }
+  .btn-small:hover { background: #ddd; }
+  .btn-danger { background: #fdecea; color: #c62828; }
+  .btn-danger:hover { background: #f8d7da; }
+  .filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .filter-buttons { display: flex; gap: 6px; }
+  .btn-filter { background: #f0f0f0; color: #444; }
+  .btn-filter.active { background: #4caf50; color: #fff; }
+  .task-count { font-size: 13px; color: #777; }
+  .task-list { list-style: none; padding: 0; margin: 0; }
+  .task-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 8px;
+    border-bottom: 1px solid #eee;
+  }
+  .task-item.completed .task-text { text-decoration: line-through; color: #999; }
+  .task-label { display: flex; align-items: center; gap: 10px; flex: 1; cursor: pointer; word-break: break-word; }
+  .task-actions { display: flex; flex-shrink: 0; }
+  .empty-state { text-align: center; color: #999; padding: 20px 0; }
+
+  @media (max-width: 420px) {
+    .app-container { padding: 16px; }
+    .task-form { flex-direction: column; }
+    .filter-bar { flex-direction: column; align-items: flex-start; }
+    .task-item { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .task-actions { align-self: flex-end; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, memo } = React;
+
+const STORAGE_KEY = "todo-app-tasks";
+const FILTERS = ["All", "Completed", "Incomplete"];
+
+function TaskForm({ onAddTask, editingTask, onUpdateTask }) {
+  const [text, setText] = useState("");
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    inputRef.current.focus();
+  }, [editingTask]);
+
+  useEffect(() => {
+    if (editingTask) {
+      setText(editingTask.text);
+    }
+  }, [editingTask]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    if (editingTask) {
+      onUpdateTask(editingTask.id, trimmed);
+    } else {
+      onAddTask(trimmed);
+    }
+    setText("");
+  };
+
+  return (
+    <form className="task-form" onSubmit={handleSubmit}>
+      <input
+        ref={inputRef}
+        type="text"
+        className="task-input"
+        placeholder={editingTask ? "Edit task..." : "Add a new task..."}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" className="btn btn-primary">
+        {editingTask ? "Update" : "Add"}
+      </button>
+    </form>
+  );
+}
+
+function TaskItem({ task, onToggle, onDelete, onEdit }) {
+  return (
+    <li className={`task-item ${task.completed ? "completed" : ""}`}>
+      <label className="task-label">
+        <input
+          type="checkbox"
+          checked={task.completed}
+          onChange={() => onToggle(task.id)}
+        />
+        <span className="task-text">{task.text}</span>
+      </label>
+      <div className="task-actions">
+        <button className="btn btn-small" onClick={() => onEdit(task)}>Edit</button>
+        <button className="btn btn-small btn-danger" onClick={() => onDelete(task.id)}>Delete</button>
+      </div>
+    </li>
+  );
+}
+
+const TaskList = memo(function TaskList({ tasks, onToggle, onDelete, onEdit }) {
+  if (tasks.length === 0) {
+    return <p className="empty-state">No tasks to show.</p>;
+  }
+  return (
+    <ul className="task-list">
+      {tasks.map((task) => (
+        <TaskItem
+          key={task.id}
+          task={task}
+          onToggle={onToggle}
+          onDelete={onDelete}
+          onEdit={onEdit}
+        />
+      ))}
+    </ul>
+  );
+});
+
+function FilterBar({ currentFilter, onFilterChange, taskCount }) {
+  return (
+    <div className="filter-bar">
+      <div className="filter-buttons">
+        {FILTERS.map((filter) => (
+          <button
+            key={filter}
+            className={`btn btn-filter ${currentFilter === filter ? "active" : ""}`}
+            onClick={() => onFilterChange(filter)}
+          >
+            {filter}
+          </button>
+        ))}
+      </div>
+      <span className="task-count">
+        {taskCount} {taskCount === 1 ? "task" : "tasks"}
+      </span>
+    </div>
+  );
+}
+
+function App() {
+  const [tasks, setTasks] = useState(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [filter, setFilter] = useState("All");
+  const [editingTask, setEditingTask] = useState(null);
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }, [tasks]);
+
+  const addTask = (text) => {
+    const newTask = { id: Date.now(), text, completed: false };
+    setTasks((prev) => [...prev, newTask]);
+  };
+
+  const updateTask = (id, newText) => {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, text: newText } : task))
+    );
+    setEditingTask(null);
+  };
+
+  const toggleTask = (id) => {
+    setTasks((prev) =>
+      prev.map((task) =>
+        task.id === id ? { ...task, completed: !task.completed } : task
+      )
+    );
+  };
+
+  const deleteTask = (id) => {
+    setTasks((prev) => prev.filter((task) => task.id !== id));
+    if (editingTask && editingTask.id === id) {
+      setEditingTask(null);
+    }
+  };
+
+  const startEdit = (task) => setEditingTask(task);
+
+  const filteredTasks = tasks.filter((task) => {
+    if (filter === "Completed") return task.completed;
+    if (filter === "Incomplete") return !task.completed;
+    return true;
+  });
+
+  return (
+    <div className="app">
+      <div className="app-container">
+        <h1>Todo List</h1>
+        <TaskForm
+          onAddTask={addTask}
+          editingTask={editingTask}
+          onUpdateTask={updateTask}
+        />
+        <FilterBar
+          currentFilter={filter}
+          onFilterChange={setFilter}
+          taskCount={filteredTasks.length}
+        />
+        <TaskList
+          tasks={filteredTasks}
+          onToggle={toggleTask}
+          onDelete={deleteTask}
+          onEdit={startEdit}
+        />
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
